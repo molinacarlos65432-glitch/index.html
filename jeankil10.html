@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Player Multi-Server</title>
+    <style>
+        :root {
+            --primary: #00d4ff;
+            --bg: #0b0e14;
+            --card: #161b22;
+            --text: #ffffff;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+        }
+
+        /* Estilos del Generador */
+        .generator-box {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            margin-bottom: 30px;
+        }
+
+        h2 { color: var(--primary); margin-top: 0; }
+
+        label { display: block; margin: 10px 0 5px; font-size: 0.9rem; color: #8b949e; }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            color: white;
+            box-sizing: border-box;
+            margin-bottom: 10px;
+        }
+
+        button {
+            background: var(--primary);
+            color: #000;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            font-size: 1rem;
+            transition: 0.3s;
+        }
+
+        button:hover { transform: translateY(-2px); opacity: 0.9; }
+
+        .result-box {
+            display: none;
+            background: #1f242c;
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 20px;
+            border: 1px dashed var(--primary);
+        }
+
+        /* Estilos del Player (Lo que se verá al final) */
+        #preview-container {
+            display: none;
+            margin-top: 30px;
+            border-top: 2px solid #30363d;
+            padding-top: 30px;
+        }
+
+        .video-wrapper {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+
+        .server-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .server-item {
+            display: flex;
+            align-items: center;
+            background: #21262d;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+
+        .server-item:hover { border-color: var(--primary); }
+
+        .server-icon { margin-right: 15px; font-size: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- SECCIÓN GENERADOR -->
+    <div class="generator-box" id="editor">
+        <h2>Configura tu Película</h2>
+        
+        <label>Título de la Película:</label>
+        <input type="text" id="m-title" placeholder="Ej: Dragon Ball Super: Super Hero">
+
+        <label>Enlace Servidor 1 (Savefiles, etc):</label>
+        <input type="text" id="m-url1" placeholder="https://savefiles.top/e/...">
+
+        <label>Enlace Servidor 2 (Filelions, etc):</label>
+        <input type="text" id="m-url2" placeholder="https://filelions.top/embed/...">
+
+        <button onclick="generateLink()">GENERAR ENLACE DE REPRODUCTOR</button>
+
+        <div class="result-box" id="result">
+            <label>Copia este enlace para tu entrada:</label>
+            <input type="text" id="final-link" readonly onclick="this.select()">
+            <p style="font-size: 11px; color: #8b949e;">* Este enlace contiene toda la información de tus videos.</p>
+        </div>
+    </div>
+
+    <!-- SECCIÓN VISTA DEL REPRODUCTOR (Se activa por URL) -->
+    <div id="preview-container">
+        <div class="video-wrapper">
+            <iframe id="main-iframe" src="" allowfullscreen width="100%" height="100%" frameborder="0"></iframe>
+        </div>
+        <h3 id="display-title" style="margin-bottom: 15px;"></h3>
+        <div class="server-list" id="display-servers"></div>
+    </div>
+</div>
+
+<script>
+    // 1. Lógica para Generar
+    function generateLink() {
+        const title = encodeURIComponent(document.getElementById('m-title').value || "Película");
+        const url1 = encodeURIComponent(document.getElementById('m-url1').value);
+        const url2 = encodeURIComponent(document.getElementById('m-url2').value);
+
+        if(!url1) { alert("Pon al menos un enlace"); return; }
+
+        // Creamos una URL que lleva los datos como parámetros
+        const baseUrl = window.location.href.split('?')[0];
+        const finalUrl = `${baseUrl}?title=${title}&s1=${url1}&s2=${url2}`;
+
+        document.getElementById('final-link').value = finalUrl;
+        document.getElementById('result').style.display = 'block';
+    }
+
+    // 2. Lógica para Mostrar (Cuando alguien abre el enlace generado)
+    window.onload = function() {
+        const params = new URLSearchParams(window.location.search);
+        
+        if(params.has('s1')) {
+            // Ocultar el editor y mostrar el player
+            document.getElementById('editor').style.display = 'none';
+            document.getElementById('preview-container').style.display = 'block';
+
+            const title = params.get('title');
+            const s1 = params.get('s1');
+            const s2 = params.get('s2');
+
+            document.getElementById('display-title').innerText = title;
+
+            const list = document.getElementById('display-servers');
+            
+            // Crear botón Servidor 1
+            addServerButton(list, "SAVEFILES", s1, "📁");
+            
+            // Crear botón Servidor 2 si existe
+            if(s2 && s2 !== "undefined") {
+                addServerButton(list, "FILELIONS", s2, "🦁");
+            }
+
+            // Cargar el primero por defecto
+            document.getElementById('main-iframe').src = s1;
+        }
+    }
+
+    function addServerButton(container, name, url, icon) {
+        const div = document.createElement('div');
+        div.className = 'server-item';
+        div.innerHTML = `
+            <div class="server-icon">${icon}</div>
+            <div style="flex:1">
+                <strong>${name}</strong><br>
+                <small style="color:#8b949e">Reproductor externo - HD</small>
+            </div>
+        `;
+        div.onclick = () => {
+            document.getElementById('main-iframe').src = url;
+        };
+        container.appendChild(div);
+    }
+</script>
+
+</body>
+</html>
